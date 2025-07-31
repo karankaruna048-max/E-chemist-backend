@@ -10,25 +10,36 @@ from .serializers import BrandSerializer, CategorySerializer, ProductSerializer
 def product_list(request):
     if request.method == 'GET':
         products = Product.objects.all()
+
+        def get_query_list(param):
+            val = request.query_params.get(param)
+            return [v.strip() for v in val.split(',')] if val else []
+
+        brands = get_query_list('brand')            # ?brand=chempure OR ?brand=chempure,labtech
+        categories = get_query_list('category')      # ?category=acids OR ?category=acids,safety-gear
+        hazard_levels = get_query_list('hazard_level')  # ?hazard_level=low,high
+        in_stock = request.query_params.get('in_stock')  # true/false
+        featured = request.query_params.get('featured')  # true/false
+
+        if brands:
+            products = products.filter(brand__slug__in=brands)
+        if categories:
+            products = products.filter(category__slug__in=categories)
+        if hazard_levels:
+            products = products.filter(hazard_level__in=hazard_levels)
+        if in_stock is not None:
+            products = products.filter(in_stock=in_stock.lower() == 'true')
+        if featured is not None:
+            products = products.filter(featured_product=featured.lower() == 'true')
+
         serializer = ProductSerializer(products, many=True)
         return Response(serializer.data)
 
-    elif request.method == 'POST':
-        if isinstance(request.data, list):
-            serializer = ProductSerializer(data=request.data, many=True)
-        else:
-            serializer = ProductSerializer(data=request.data)
-        
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-
 
 @api_view(['GET', 'PUT', 'DELETE', 'PATCH'])
-def product_detail(request, pk):
+def product_detail(request, slug):
     try:
-        product = Product.objects.get(pk=pk)
+        product = Product.objects.get(slug=slug)
     except Product.DoesNotExist:
         return Response({'error': 'Product not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -76,9 +87,9 @@ def category_list(request):
 
 
 @api_view(['GET', 'PUT', 'DELETE', 'PATCH'])
-def category_detail(request, pk):
+def category_detail(request, slug):
     try:
-        category = Category.objects.get(pk=pk)
+        category = Category.objects.get(slug=slug)
     except Category.DoesNotExist:
         return Response({'error': 'Category not found'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -126,9 +137,9 @@ def brand_list(request):
 
 
 @api_view(['GET', 'PUT', 'DELETE', 'PATCH'])
-def brand_detail(request, pk):
+def brand_detail(request, slug):
     try:
-        brand = Brand.objects.get(pk=pk)
+        brand = Brand.objects.get(slug=slug)
     except Brand.DoesNotExist:
         return Response({'error': 'Brand not found'}, status=status.HTTP_404_NOT_FOUND)
 
