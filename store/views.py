@@ -1,3 +1,4 @@
+from re import search
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from rest_framework import status
@@ -20,6 +21,8 @@ def product_list(request):
         hazard_levels = get_query_list('hazard_level')  # ?hazard_level=low,high
         in_stock = request.query_params.get('in_stock')  # true/false
         featured = request.query_params.get('featured')  # true/false
+        search = get_query_list('search') 
+        sortBy = get_query_list('sortBy')  # ?sortBy=name,price
 
         if brands:
             products = products.filter(brand__slug__in=brands)
@@ -31,6 +34,23 @@ def product_list(request):
             products = products.filter(in_stock=in_stock.lower() == 'true')
         if featured is not None:
             products = products.filter(featured_product=featured.lower() == 'true')
+        if search:
+            print(f"Search terms: {search}")
+            products = products.filter(name__icontains=search[0])
+        if sortBy:
+            print(f"Sort options: {sortBy}")    
+            if 'ASC' in sortBy:
+                print(f"Sorting by: {sortBy}")
+                products = products.order_by('name')
+            if 'DESC' in sortBy:
+                products = products.order_by('-name')
+            if 'low-high' in sortBy:
+                products = products.order_by('price')
+            if 'high-low' in sortBy:
+                products = products.order_by('-price')
+            if 'discount' in sortBy:
+                products = products.filter(discount__isnull=False).order_by('-discount')
+
 
         serializer = ProductSerializer(products, many=True)
         return Response(serializer.data)
